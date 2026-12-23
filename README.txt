@@ -25,3 +25,4 @@ Spotpriset visas exklusive moms, energiskatt, elnätsavgifter och elbolagets på
 Växelkursen är en referenskurs och kan skilja sig från bankens eller växlingskontorets köp-/säljkurs.
 
 Appen kräver internet för att hämta nya värden. Den cachar själva appskalet så att den kan öppnas även vid tillfälligt nätavbrott, men livevärden kan då saknas.
+Uppdatering för publicering av El & Valuta.
