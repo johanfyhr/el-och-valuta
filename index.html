@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Aktuellt spotpris i elområde SE4 och dansk krona till svensk krona.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>El & Valuta</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9ba9bd;--line:#28364b;--text:#f4f7fb;--green:#57d6a0;--blue:#8ebcff;--amber:#ffc66d}
+    *{box-sizing:border-box} body{margin:0;background:radial-gradient(ellipse at 50% -15%,#20334c 0,transparent 55%),var(--bg);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+    main{max-width:620px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;padding:22px 2px 18px}.brand{font-size:13px;color:var(--muted);letter-spacing:.13em;text-transform:uppercase}.status{font-size:12px;color:var(--muted)}
+    h1{font-size:28px;letter-spacing:-.04em;margin:3px 0 0}.section{margin:12px 0 18px}.card{background:linear-gradient(145deg,#19263a,#131d2c);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 12px 30px #0002}
+    .cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.zone{font-size:12px;color:var(--blue);background:#263b57;padding:6px 10px;border-radius:20px}
+    .price{font-size:48px;line-height:1.05;font-weight:750;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.unit{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:0}.sub{color:var(--muted);font-size:13px;margin-top:8px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:20px}.stat{background:#0d1726a8;border:1px solid #29384b;border-radius:14px;padding:12px 10px}.stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.stat strong{font-size:16px;font-variant-numeric:tabular-nums}
+    .chartwrap{margin-top:20px}.charttitle{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:8px}canvas{width:100%;height:145px;display:block}
+    .currency{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.fxrate{font-size:38px;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.fxlabel{color:var(--muted);font-size:13px;margin-top:3px}.converter{display:flex;gap:8px;align-items:center;margin-top:17px;padding-top:16px;border-top:1px solid var(--line)}input{min-width:0;width:42%;background:#0b1524;color:var(--text);border:1px solid #34445a;border-radius:12px;padding:12px;font-size:17px;outline:none}input:focus{border-color:var(--blue)}.equals{color:var(--muted)}.converted{font-size:18px;font-weight:700;white-space:nowrap}
+    .refresh{border:1px solid #34445a;background:#22334a;color:var(--text);border-radius:12px;padding:10px 13px;font-size:13px}.refresh:active{transform:scale(.98)}
+    .foot{font-size:11px;line-height:1.6;color:var(--muted);padding:4px 3px 20px}.foot a{color:#a9caff}.error{color:#ffb6a8;font-size:12px;margin-top:10px}.loading{opacity:.7}
+    @media(max-width:370px){.price{font-size:40px}.fxrate{font-size:32px}.stat strong{font-size:14px}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><div class="brand">Din snabba överblick</div><h1>El & Valuta</h1></div>
+    <button class="refresh" id="refresh">↻ Uppdatera</button>
+  </header>
+
+  <section class="section card" aria-label="Elpris">
+    <div class="cardhead"><span class="eyebrow">Spotpris just nu</span><span class="zone">SE4 · Södra Sverige</span></div>
+    <div class="price" id="spot">— <span class="unit">öre/kWh</span></div>
+    <div class="sub" id="spotTime">Hämtar aktuellt pris …</div>
+    <div class="stats">
+      <div class="stat"><small>Nästa kvart</small><strong id="next">—</strong></div>
+      <div class="stat"><small>Dagens lägsta</small><strong id="low">—</strong></div>
+      <div class="stat"><small>Dagens högsta</small><strong id="high">—</strong></div>
+    </div>
+    <div class="chartwrap">
+      <div class="charttitle"><span>Dagens spotpris</span><span>öre/kWh</span></div>
+      <canvas id="chart" width="600" height="180" aria-label="Diagram över dagens spotpris"></canvas>
+    </div>
+    <div class="sub">Spotpris exklusive moms, elskatt, nätavgift och elbolagets påslag.</div>
+    <div class="error" id="spotError"></div>
+  </section>
+
+  <section class="section card" aria-label="Valutakurs">
+    <div class="cardhead"><span class="eyebrow">Valutakurs</span><span class="zone">DKK → SEK</span></div>
+    <div class="currency">
+      <div><div class="fxrate" id="fx">— SEK</div><div class="fxlabel">för 1 dansk krona (DKK)</div></div>
+      <div style="font-size:28px">🇩🇰 → 🇸🇪</div>
+    </div>
+    <div class="converter">
+      <input id="amount" type="number" min="0" step="any" value="100" inputmode="decimal" aria-label="Belopp i danska kronor">
+      <span class="equals">=</span>
+      <div class="converted" id="converted">— SEK</div>
+    </div>
+    <div class="sub" id="fxDate">Hämtar växelkurs …</div>
+    <div class="error" id="fxError"></div>
+  </section>
+
+  <div class="foot">
+    Senast uppdaterad: <span id="updated">—</span><br>
+    Elpriser från <a href="https://www.elprisetjustnu.se/elpris-api" target="_blank" rel="noopener">Elpriset Just Nu</a>.
+    Växelkurs från <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.
+    Valutakursen är en referenskurs och kan skilja sig från bankens köp-/säljkurs.
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let rate = null, rateDate = '';
+const sv = (n, digits=1) => Number(n).toLocaleString('sv-SE',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+const dateParts = () => {
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const o = Object.fromEntries(parts.map(p=>[p.type,p.value]));
+  return {year:o.year, month:o.month, day:o.day, key:`${o.year}-${o.month}-${o.day}`};
+};
+const fmtTime = iso => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'}).format(new Date(iso));
+function drawChart(rows){
+  const c=$('chart'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+  ctx.clearRect(0,0,w,h); if(!rows.length)return;
+  const vals=rows.map(x=>Number(x.SEK_per_kWh)*100).filter(Number.isFinite);
+  if(!vals.length)return;
+  let min=Math.min(0,...vals),max=Math.max(...vals); if(max-min<1)max=min+1;
+  const pad={l:8,r:8,t:12,b:18}, x=i=>pad.l+i*(w-pad.l-pad.r)/Math.max(1,rows.length-1), y=v=>h-pad.b-(v-min)/(max-min)*(h-pad.t-pad.b);
+  ctx.strokeStyle='#34445a';ctx.lineWidth=1;ctx.setLineDash([4,5]);
+  for(let i=0;i<3;i++){let yy=pad.t+i*(h-pad.t-pad.b)/2;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke()}
+  ctx.setLineDash([]);ctx.beginPath();
+  rows.forEach((r,i)=>{const v=Number(r.SEK_per_kWh)*100; if(!Number.isFinite(v))return; i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v))});
+  ctx.lineWidth=4;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#57d6a0';ctx.stroke();
+  const now=Date.now(),idx=rows.findIndex(r=>new Date(r.time_start).getTime()<=now&&new Date(r.time_end).getTime()>now);
+  if(idx>=0){ctx.beginPath();ctx.arc(x(idx),y(Number(rows[idx].SEK_per_kWh)*100),7,0,Math.PI*2);ctx.fillStyle='#ffc66d';ctx.fill()}
+  ctx.fillStyle='#9ba9bd';ctx.font='12px system-ui';ctx.fillText('00',pad.l,h-2);ctx.fillText('12',w/2-8,h-2);ctx.fillText('24',w-pad.r-16,h-2);
+}
+async function loadSpot(){
+  $('spotError').textContent='';
+  try{
+    const d=dateParts(),url=`https://www.elprisetjustnu.se/api/v1/prices/${d.year}/${d.month}-${d.day}_SE4.json`;
+    const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Elprisdata är inte tillgänglig just nu.');
+    const rows=await res.json();if(!Array.isArray(rows)||!rows.length)throw Error('Inga elpriser hittades för idag.');
+    const now=Date.now(),idx=rows.findIndex(r=>new Date(r.time_start).getTime()<=now&&new Date(r.time_end).getTime()>now);
+    const current=idx>=0?rows[idx]:rows[rows.length-1],next=idx>=0?rows[idx+1]:null;
+    const values=rows.map(r=>Number(r.SEK_per_kWh)*100).filter(Number.isFinite);
+    $('spot').innerHTML=`${sv(Number(current.SEK_per_kWh)*100,2)} <span class="unit">öre/kWh</span>`;
+    $('spotTime').textContent=idx>=0?`Gäller ${fmtTime(current.time_start)}–${fmtTime(current.time_end)}`:'Aktuellt intervall kunde inte fastställas.';
+    $('next').textContent=next?`${sv(Number(next.SEK_per_kWh)*100,1)} öre`:'—';
+    $('low').textContent=`${sv(Math.min(...values),1)} öre`;
+    $('high').textContent=`${sv(Math.max(...values),1)} öre`;
+    drawChart(rows);
+  }catch(e){$('spotError').textContent=e.message; $('spotTime').textContent='Kunde inte hämta aktuellt spotpris.'}
+}
+async function loadFx(){
+  $('fxError').textContent='';
+  try{
+    const res=await fetch('https://api.frankfurter.dev/v2/rate/dkk/sek',{cache:'no-store'});
+    if(!res.ok)throw Error('Växelkursen är inte tillgänglig just nu.');
+    const data=await res.json();rate=Number(data.rate);rateDate=data.date;
+    if(!Number.isFinite(rate))throw Error('Ogiltigt kursvärde.');
+    $('fx').textContent=`${sv(rate,4)} SEK`;
+    $('fxDate').textContent=`Referenskurs daterad ${rateDate}`;
+    convert();
+  }catch(e){$('fxError').textContent=e.message}
+}
+function convert(){
+  const amount=Number($('amount').value);
+  $('converted').textContent=rate!==null&&Number.isFinite(amount)?`${sv(amount*rate,2)} SEK`:'— SEK';
+}
+async function refresh(){
+  $('updated').textContent='Uppdaterar …';
+  await Promise.all([loadSpot(),loadFx()]);
+  $('updated').textContent=new Intl.DateTimeFormat('sv-SE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());
+}
+$('refresh').addEventListener('click',refresh);
+$('amount').addEventListener('input',convert);
+refresh();setInterval(loadSpot,5*60*1000);setInterval(loadFx,60*60*1000);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
